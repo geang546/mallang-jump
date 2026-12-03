@@ -3,7 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>말랑 점프 대시 - 소프트 리듬 아케이드</title>
+<title>말랑 점프 대시 - 1초 반응속도 원버튼 미니게임</title>
+<meta name="description" content="귀여운 말랑이와 함께 탭 한 번으로 점프하는 무료 웹 미니게임! 점수가 오를수록 빨라지고 배경이 바뀝니다. 친구들과 최고 기록 대결에 도전해보세요.">
+<meta name="google-site-verification" content="gE0-HD8J53xztoLRmmDCBo4ccLlpgUjSN2aQw7z8jKM" />
+<meta name="naver-site-verification" content="013162b2e58f2c28060336deb39abf463e35e691" />
+<meta property="og:type" content="website">
+<meta property="og:title" content="🫧 말랑 점프 대시 - 당신의 최고 기록은?">
+<meta property="og:description" content="평균 15점, 30점 넘기면 고수 인정! 지금 바로 기록에 도전해보세요.">
+<meta property="og:url" content="https://mallang-jump.vercel.app/">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
   body {
@@ -210,7 +217,6 @@ function getGroundY() {
   return canvas.height - 110;
 }
 
-// 눈이 편안한 은은한 파스텔/소프트 톤 배경 테마
 function getTheme(currentScore) {
   if (currentScore < 12) {
     return {
@@ -259,15 +265,12 @@ function updateThemeUI() {
   if (theme.badgeClass) speedBadge.classList.add(theme.badgeClass);
 }
 
-// 가속이 부담스럽지 않게 천천히 완만하게 빨라지는 속도 곡선
 function computeSpeed(currentScore) {
-  // 0점: 5.0 -> 15점: ~6.35 -> 30점: ~7.9 -> 50점: ~10.2 (최대 11.8)
   const gentleLinear = currentScore * 0.085;
   const softCurve = Math.pow(Math.max(0, currentScore - 12), 1.15) * 0.025;
   return Math.min(11.8, 5.0 + gentleLinear + softCurve);
 }
 
-// 점수 갭(장애물 간격)을 훨씬 넓고 쾌적하게 확보
 function computeNextGap(currentScore, speedNow) {
   const baseGap = Math.max(460, 740 - currentScore * 4.5);
   const randomExtra = 160 + Math.random() * Math.max(150, 260 - currentScore * 2.0);
