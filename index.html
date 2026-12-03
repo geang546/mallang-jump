@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>말랑 점프 대시 - 소프트 리듬 아케이드</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  body {
+    background: #161d29;
+    color: #f1f5f9;
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    height: 100dvh;
+    overflow: hidden;
+  }
+  header {
+    width: 100%;
+    max-width: 480px;
+    padding: 14px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 700;
+  }
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 17px;
+  }
+  .speed-pill {
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.16);
+    color: #cbd5e1;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    transition: all 0.3s;
+  }
+  .speed-pill.mid {
+    background: rgba(251, 191, 36, 0.14);
+    color: #fde68a;
+    border-color: rgba(251, 191, 36, 0.3);
+  }
+  .speed-pill.fast {
+    background: rgba(244, 114, 182, 0.16);
+    color: #fbcfe8;
+    border-color: rgba(244, 114, 182, 0.32);
+  }
+  .badge {
+    background: #202938;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 14px;
+    color: #93c5fd;
+    border: 1px solid #334155;
+  }
+  #game-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 480px;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 16px;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    max-height: 550px;
+    background: linear-gradient(180deg, #243044 0%, #314159 100%);
+    border-radius: 22px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.35);
+    border: 2px solid #36455c;
+  }
+  #overlay {
+    position: absolute;
+    inset: 0 16px;
+    max-height: 550px;
+    margin: auto;
+    background: rgba(22, 29, 41, 0.84);
+    backdrop-filter: blur(5px);
+    border-radius: 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px;
+  }
+  #overlay h1 { font-size: 27px; margin-bottom: 10px; color: #93c5fd; }
+  #overlay p { font-size: 14px; color: #cbd5e1; margin-bottom: 22px; line-height: 1.55; }
+  .btn {
+    background: linear-gradient(135deg, #60a5fa, #818cf8);
+    color: #fff;
+    border: none;
+    padding: 14px 30px;
+    font-size: 17px;
+    font-weight: 800;
+    border-radius: 14px;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(96, 165, 250, 0.28);
+    transition: transform 0.1s;
+    width: 82%;
+    max-width: 260px;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn-sub {
+    margin-top: 10px;
+    background: #334155;
+    box-shadow: none;
+    font-size: 14px;
+    padding: 11px 22px;
+  }
+  .ad-slot {
+    width: 100%;
+    max-width: 480px;
+    height: 58px;
+    background: #1e2636;
+    border-top: 1px solid #334155;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    color: #64748b;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <span>🫧 말랑 점프</span>
+    <span class="speed-pill" id="speed-badge">LV.1 여유</span>
+  </div>
+  <div class="badge">최고 <span id="best-score">0</span>점</div>
+</header>
+
+<div id="game-wrap">
+  <canvas id="gameCanvas"></canvas>
+  <div id="overlay">
+    <h1 id="title-text">말랑이 점프 대시</h1>
+    <p id="desc-text">탭해서 점프! 공중에서 한 번 더 탭하면 2단 점프!<br>여유롭게 시작해 점수가 쌓일수록 서서히 빨라집니다 ✨<br><b>평균 15점, 30점 넘기면 고수 인정</b></p>
+    <button class="btn" id="start-btn">게임 시작</button>
+    <button class="btn btn-sub" id="share-btn" style="display:none;">친구에게 점수 자랑하기</button>
+  </div>
+</div>
+
+<div class="ad-slot">AD BANNER SLOT (애드센스 코드 삽입 위치)</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const overlay = document.getElementById('overlay');
+const titleText = document.getElementById('title-text');
+const descText = document.getElementById('desc-text');
+const startBtn = document.getElementById('start-btn');
+const shareBtn = document.getElementById('share-btn');
+const bestScoreEl = document.getElementById('best-score');
+const speedBadge = document.getElementById('speed-badge');
+
+let bestScore = Number(localStorage.getItem('mallang_jump_best') || 0);
+bestScoreEl.textContent = bestScore;
+
+function resize() {
+  canvas.width = canvas.clientWidth * 2;
+  canvas.height = canvas.clientHeight * 2;
+}
+window.addEventListener('resize', resize);
+resize();
+
+let isPlaying = false;
+let isGameOverState = false;
+let score = 0;
+let frame = 0;
+let currentSpeed = 5.0;
+let nextSpawnDist = 480;
+let shakeTimer = 0;
+let obstacles = [];
+let particles = [];
+let stars = Array.from({ length: 18 }, () => ({
+  x: Math.random() * 900,
+  y: Math.random() * 700,
+  r: 2 + Math.random() * 4,
+  spd: 0.4 + Math.random() * 1.0
+}));
+
+const player = {
+  x: 130,
+  y: 0,
+  w: 64,
+  h: 64,
+  scaleX: 1,
+  scaleY: 1,
+  vy: 0,
+  gravity: 1.02,
+  jumpForce: -20.6,
+  jumps: 0,
+  maxJumps: 2,
+  onGround: true,
+  blinkTimer: 0
+};
+
+function getGroundY() {
+  return canvas.height - 110;
+}
+
+// 눈이 편안한 은은한 파스텔/소프트 톤 배경 테마
+function getTheme(currentScore) {
+  if (currentScore < 12) {
+    return {
+      label: 'LV.1 여유',
+      badgeClass: '',
+      bgTop: '#243044',
+      bgBottom: '#33445e',
+      ground: '#526582',
+      star: 'rgba(226, 232, 240, 0.22)'
+    };
+  }
+  if (currentScore < 25) {
+    return {
+      label: 'LV.2 산들 가속',
+      badgeClass: 'mid',
+      bgTop: '#2b3847',
+      bgBottom: '#3d4f5c',
+      ground: '#5d7382',
+      star: 'rgba(254, 243, 199, 0.24)'
+    };
+  }
+  if (currentScore < 40) {
+    return {
+      label: 'LV.3 은은 노을',
+      badgeClass: 'mid',
+      bgTop: '#363247',
+      bgBottom: '#4e445e',
+      ground: '#716385',
+      star: 'rgba(253, 230, 138, 0.24)'
+    };
+  }
+  return {
+    label: 'LV.4 하이퍼 리듬',
+    badgeClass: 'fast',
+    bgTop: '#3a3042',
+    bgBottom: '#574359',
+    ground: '#7d627f',
+    star: 'rgba(251, 207, 232, 0.25)'
+  };
+}
+
+function updateThemeUI() {
+  const theme = getTheme(score);
+  speedBadge.textContent = theme.label;
+  speedBadge.classList.remove('mid', 'fast');
+  if (theme.badgeClass) speedBadge.classList.add(theme.badgeClass);
+}
+
+// 가속이 부담스럽지 않게 천천히 완만하게 빨라지는 속도 곡선
+function computeSpeed(currentScore) {
+  // 0점: 5.0 -> 15점: ~6.35 -> 30점: ~7.9 -> 50점: ~10.2 (최대 11.8)
+  const gentleLinear = currentScore * 0.085;
+  const softCurve = Math.pow(Math.max(0, currentScore - 12), 1.15) * 0.025;
+  return Math.min(11.8, 5.0 + gentleLinear + softCurve);
+}
+
+// 점수 갭(장애물 간격)을 훨씬 넓고 쾌적하게 확보
+function computeNextGap(currentScore, speedNow) {
+  const baseGap = Math.max(460, 740 - currentScore * 4.5);
+  const randomExtra = 160 + Math.random() * Math.max(150, 260 - currentScore * 2.0);
+  const speedBonus = speedNow * 18;
+  return baseGap + randomExtra + speedBonus;
+}
+
+function resetGame() {
+  score = 0;
+  frame = 0;
+  currentSpeed = computeSpeed(0);
+  nextSpawnDist = 420;
+  shakeTimer = 0;
+  obstacles = [];
+  particles = [];
+  isGameOverState = false;
+  player.y = getGroundY() - player.h;
+  player.vy = 0;
+  player.jumps = 0;
+  player.scaleX = 1.15;
+  player.scaleY = 0.85;
+  player.onGround = true;
+  updateThemeUI();
+  isPlaying = true;
+  overlay.style.display = 'none';
+  shareBtn.style.display = 'none';
+  loop();
+}
+
+function spawnParticles(x, y, color, count = 10) {
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      x,
+      y,
+      vx: (Math.random() - 0.5) * 8,
+      vy: -Math.random() * 5.5 - 1,
+      size: 6 + Math.random() * 6,
+      color,
+      life: 24 + Math.random() * 10
+    });
+  }
+}
+
+function jump() {
+  if (!isPlaying) return;
+  if (player.jumps < player.maxJumps) {
+    player.vy = player.jumpForce * (player.jumps === 1 ? 0.94 : 1);
+    player.jumps++;
+    player.onGround = false;
+    player.scaleX = 0.76;
+    player.scaleY = 1.28;
+    spawnParticles(player.x + player.w / 2, player.y + player.h, '#bae6fd', 7);
+  }
+}
+
+window.addEventListener('touchstart', (e) => {
+  if (e.target.tagName !== 'BUTTON') {
+    e.preventDefault();
+    jump();
+  }
+}, { passive: false });
+
+window.addEventListener('mousedown', (e) => {
+  if (e.target.tagName !== 'BUTTON') jump();
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' || e.code === 'ArrowUp') {
+    e.preventDefault();
+    jump();
+  }
+});
+
+startBtn.addEventListener('click', resetGame);
+
+shareBtn.addEventListener('click', () => {
+  const text = `🫧 말랑 점프 내 기록: ${score}점!\n서서히 빨라지고 배경이 바뀌는데 너는 몇 점 나옴?\n👉 ${window.location.href}`;
+  navigator.clipboard.writeText(text).then(() => {
+    alert('기록과 링크가 복사되었습니다! 친구에게 붙여넣어 도전장을 내밀어 보세요.');
+  });
+});
+
+function spawnObstacle() {
+  const groundY = getGroundY();
+  const roll = Math.random();
+
+  const tallChance = Math.min(0.36, 0.18 + score * 0.004);
+  const hoverChance = Math.min(0.30, 0.12 + score * 0.004);
+
+  if (roll < 1 - tallChance - hoverChance) {
+    const h = 52 + Math.random() * 30;
+    obstacles.push({
+      type: 'spike',
+      x: canvas.width + 20,
+      y: groundY - h,
+      w: 50,
+      h,
+      passed: false,
+      color: '#f48fb1'
+    });
+  } else if (roll < 1 - hoverChance) {
+    const h = 104;
+    obstacles.push({
+      type: 'tall',
+      x: canvas.width + 20,
+      y: groundY - h,
+      w: 52,
+      h,
+      passed: false,
+      color: '#ffab76'
+    });
+  } else {
+    obstacles.push({
+      type: 'hover',
+      x: canvas.width + 20,
+      y: groundY - 142,
+      w: 56,
+      h: 42,
+      baseY: groundY - 142,
+      phase: Math.random() * Math.PI * 2,
+      passed: false,
+      color: '#ce93d8'
+    });
+  }
+}
+
+function drawSlime(x, y, w, h, sx, sy, dead) {
+  ctx.save();
+  const cx = x + w / 2;
+  const cy = y + h;
+  ctx.translate(cx, cy);
+  ctx.scale(sx, sy);
+
+  const grad = ctx.createLinearGradient(0, -h, 0, 0);
+  grad.addColorStop(0, dead ? '#fca5a5' : '#93c5fd');
+  grad.addColorStop(1, dead ? '#ef4444' : '#3b82f6');
+
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(-w / 2, 0);
+  ctx.quadraticCurveTo(-w / 2 - 4, -h * 0.85, 0, -h);
+  ctx.quadraticCurveTo(w / 2 + 4, -h * 0.85, w / 2, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.42)';
+  ctx.beginPath();
+  ctx.ellipse(-w * 0.16, -h * 0.72, w * 0.14, h * 0.07, -0.35, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = dead ? 'rgba(255,255,255,0.2)' : 'rgba(244, 114, 182, 0.5)';
+  ctx.beginPath();
+  ctx.ellipse(-w * 0.28, -h * 0.34, 7, 4.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(w * 0.28, -h * 0.34, 7, 4.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const eyeY = -h * 0.48;
+  if (dead) {
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = 'round';
+    [-14, 14].forEach((ex) => {
+      ctx.beginPath();
+      ctx.moveTo(ex - 5, eyeY - 5);
+      ctx.lineTo(ex + 5, eyeY + 5);
+      ctx.moveTo(ex + 5, eyeY - 5);
+      ctx.lineTo(ex - 5, eyeY + 5);
+      ctx.stroke();
+    });
+  } else {
+    player.blinkTimer++;
+    const blinking = player.blinkTimer % 160 > 152;
+    ctx.fillStyle = '#1e293b';
+    [-13, 13].forEach((ex) => {
+      if (blinking) {
+        ctx.fillRect(ex - 5, eyeY, 10, 3);
+      } else {
+        ctx.beginPath();
+        ctx.arc(ex, eyeY, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(ex + 2, eyeY - 2, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#1e293b';
+      }
+    });
+  }
+
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  if (dead) {
+    ctx.arc(0, -h * 0.24, 6, 0, Math.PI * 2);
+  } else if (!player.onGround) {
+    ctx.fillStyle = '#1e293b';
+    ctx.arc(0, -h * 0.28, 5, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.arc(0, -h * 0.33, 6, 0.15 * Math.PI, 0.85 * Math.PI);
+  }
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawObstacle(obs) {
+  ctx.save();
+  if (obs.type === 'spike') {
+    ctx.fillStyle = obs.color;
+    ctx.beginPath();
+    ctx.roundRect(obs.x, obs.y + 12, obs.w, obs.h - 12, 12);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(obs.x + 8, obs.y + 14);
+    ctx.lineTo(obs.x + 15, obs.y);
+    ctx.lineTo(obs.x + 23, obs.y + 14);
+    ctx.moveTo(obs.x + obs.w - 23, obs.y + 14);
+    ctx.lineTo(obs.x + obs.w - 15, obs.y);
+    ctx.lineTo(obs.x + obs.w - 8, obs.y + 14);
+    ctx.fill();
+  } else if (obs.type === 'tall') {
+    ctx.fillStyle = obs.color;
+    ctx.beginPath();
+    ctx.roundRect(obs.x, obs.y, obs.w, obs.h, 14);
+    ctx.fill();
+  } else {
+    ctx.fillStyle = obs.color;
+    ctx.beginPath();
+    ctx.roundRect(obs.x, obs.y, obs.w, obs.h, 20);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(obs.x + obs.w * 0.33, obs.y + obs.h * 0.45, 4.5, 0, Math.PI * 2);
+  ctx.arc(obs.x + obs.w * 0.67, obs.y + obs.h * 0.45, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function gameOver() {
+  isPlaying = false;
+  isGameOverState = true;
+  shakeTimer = 12;
+  spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#f48fb1', 14);
+
+  if (score > bestScore) {
+    bestScore = score;
+    localStorage.setItem('mallang_jump_best', bestScore);
+    bestScoreEl.textContent = bestScore;
+  }
+
+  renderScene();
+
+  let comment = '말랑이가 깜짝 놀랐어요! 한 판 더?';
+  if (score < 12) comment = '손 풀기 완료! 다음 판엔 바로 15점 넘기겠네요 😊';
+  else if (score < 25) comment = '리듬 제대로 타셨어요! 다음 배경까지 코앞입니다 ✨';
+  else if (score < 40) comment = '은은 노을 구간 돌파! 집중력 대단하네요 🔥';
+  else comment = '하이퍼 리듬 정복자 등장! 친구들한테 자랑각 👑';
+
+  setTimeout(() => {
+    titleText.textContent = `${score}점 달성!`;
+    descText.innerHTML = `${comment}<br><br>내 최고 기록: <b>${bestScore}점</b>`;
+    startBtn.textContent = '다시 도전하기';
+    shareBtn.style.display = 'inline-block';
+    overlay.style.display = 'flex';
+  }, 260);
+}
+
+function renderScene() {
+  ctx.save();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (shakeTimer > 0) {
+    shakeTimer--;
+    const dx = (Math.random() - 0.5) * 12;
+    const dy = (Math.random() - 0.5) * 12;
+    ctx.translate(dx, dy);
+  }
+
+  const theme = getTheme(score);
+  const groundY = getGroundY();
+
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  bgGrad.addColorStop(0, theme.bgTop);
+  bgGrad.addColorStop(1, theme.bgBottom);
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  stars.forEach((st) => {
+    ctx.fillStyle = theme.star;
+    ctx.beginPath();
+    ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.11)';
+  ctx.font = '900 175px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(score, canvas.width / 2, canvas.height / 2 + 45);
+
+  ctx.fillStyle = theme.ground;
+  ctx.fillRect(0, groundY, canvas.width, 7);
+
+  obstacles.forEach(drawObstacle);
+  drawSlime(player.x, player.y, player.w, player.h, player.scaleX, player.scaleY, isGameOverState);
+
+  particles.forEach((p) => {
+    ctx.globalAlpha = Math.max(0, p.life / 30);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size / 2, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  ctx.restore();
+}
+
+function loop() {
+  if (!isPlaying) return;
+  frame++;
+
+  const targetSpeed = computeSpeed(score);
+  currentSpeed += (targetSpeed - currentSpeed) * 0.04;
+  updateThemeUI();
+
+  stars.forEach((st) => {
+    st.x -= st.spd * (currentSpeed / 6.0);
+    if (st.x < -10) {
+      st.x = canvas.width + 10;
+      st.y = Math.random() * (getGroundY() - 60);
+    }
+  });
+
+  const groundY = getGroundY();
+  player.vy += player.gravity;
+  player.y += player.vy;
+
+  if (player.y >= groundY - player.h) {
+    player.y = groundY - player.h;
+    if (!player.onGround) {
+      player.scaleX = 1.24;
+      player.scaleY = 0.78;
+    }
+    player.vy = 0;
+    player.jumps = 0;
+    player.onGround = true;
+  }
+
+  player.scaleX += (1 - player.scaleX) * 0.18;
+  player.scaleY += (1 - player.scaleY) * 0.18;
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.35;
+    p.life--;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+
+  nextSpawnDist -= currentSpeed;
+  if (nextSpawnDist <= 0) {
+    spawnObstacle();
+    nextSpawnDist = computeNextGap(score, currentSpeed);
+  }
+
+  for (let i = obstacles.length - 1; i >= 0; i--) {
+    const obs = obstacles[i];
+    obs.x -= currentSpeed;
+
+    if (obs.type === 'hover') {
+      obs.phase += 0.07;
+      obs.y = obs.baseY + Math.sin(obs.phase) * 14;
+    }
+
+    const pad = 11;
+    if (
+      player.x + pad < obs.x + obs.w - pad &&
+      player.x + player.w - pad > obs.x + pad &&
+      player.y + pad < obs.y + obs.h - pad &&
+      player.y + player.h - pad > obs.y + pad
+    ) {
+      renderScene();
+      gameOver();
+      return;
+    }
+
+    if (!obs.passed && obs.x + obs.w < player.x) {
+      obs.passed = true;
+      score++;
+    }
+
+    if (obs.x + obs.w < -80) obstacles.splice(i, 1);
+  }
+
+  renderScene();
+  requestAnimationFrame(loop);
+}
+
+player.y = getGroundY() - player.h;
+renderScene();
+</script>
+</body>
+</html>
